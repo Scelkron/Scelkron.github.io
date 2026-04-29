@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>STOMP ZONE</title>
+<style>
+  body { margin:0; overflow:hidden; background:#111; color:white; font-family:sans-serif;}
+  canvas { display:block; background:#222; }
+  #ui {
+    position:fixed;
+    top:10px;
+    left:10px;
+    font-size:18px;
+  }
+</style>
+</head>
+<body>
+
+<div id="ui">
+  Buildings Destroyed: <span id="score">0</span><br>
+  Health: <span id="hp">100</span>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let score = 0;
+let hp = 100;
+
+const player = {
+  x: canvas.width/2,
+  y: canvas.height/2,
+  size: 50,
+  speed: 6
+};
+
+const buildings = [];
+const cops = [];
+const beasts = [];
+
+function spawnBuilding() {
+  buildings.push({
+    x: Math.random()*canvas.width,
+    y: Math.random()*canvas.height,
+    size: 40
+  });
+}
+
+function spawnCop() {
+  cops.push({
+    x: Math.random()*canvas.width,
+    y: Math.random()*canvas.height,
+    size: 20,
+    speed: 2 + Math.random()*2
+  });
+}
+
+function spawnBeast() {
+  beasts.push({
+    x: Math.random()*canvas.width,
+    y: Math.random()*canvas.height,
+    size: 80,
+    hp: 3
+  });
+}
+
+for(let i=0;i<15;i++) spawnBuilding();
+
+const keys = {};
+window.addEventListener("keydown", e => keys[e.key] = true);
+window.addEventListener("keyup", e => keys[e.key] = false);
+
+function update() {
+  // movement
+  if(keys["w"]) player.y -= player.speed;
+  if(keys["s"]) player.y += player.speed;
+  if(keys["a"]) player.x -= player.speed;
+  if(keys["d"]) player.x += player.speed;
+
+  // clamp
+  player.x = Math.max(0, Math.min(canvas.width, player.x));
+  player.y = Math.max(0, Math.min(canvas.height, player.y));
+
+  // stomp buildings
+  buildings.forEach((b,i)=>{
+    if(Math.hypot(player.x-b.x, player.y-b.y) < player.size){
+      buildings.splice(i,1);
+      score++;
+      spawnBuilding();
+
+      if(score % 5 === 0) spawnCop();
+      if(score % 20 === 0) spawnBeast();
+    }
+  });
+
+  // cops chase
+  cops.forEach(c=>{
+    let dx = player.x - c.x;
+    let dy = player.y - c.y;
+    let dist = Math.hypot(dx,dy);
+    c.x += dx/dist * c.speed;
+    c.y += dy/dist * c.speed;
+
+    if(dist < player.size){
+      hp -= 0.2;
+    }
+  });
+
+  // beasts
+  beasts.forEach((b,i)=>{
+    let dx = player.x - b.x;
+    let dy = player.y - b.y;
+    let dist = Math.hypot(dx,dy);
+
+    b.x += dx/dist * 1.5;
+    b.y += dy/dist * 1.5;
+
+    if(dist < player.size){
+      b.hp--;
+      player.x += dx * 2; // knockback
+
+      if(b.hp <= 0){
+        beasts.splice(i,1);
+        score += 5;
+      }
+    }
+  });
+
+  if(hp <= 0){
+    alert("You died. Score: " + score);
+    location.reload();
+  }
+}
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // player (foot)
+  ctx.fillStyle = "pink";
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.size, 0, Math.PI*2);
+  ctx.fill();
+
+  // buildings
+  ctx.fillStyle = "gray";
+  buildings.forEach(b=>{
+    ctx.fillRect(b.x-b.size/2, b.y-b.size/2, b.size, b.size);
+  });
+
+  // cops
+  ctx.fillStyle = "blue";
+  cops.forEach(c=>{
+    ctx.fillRect(c.x-10, c.y-10, 20, 20);
+  });
+
+  // beasts
+  ctx.fillStyle = "red";
+  beasts.forEach(b=>{
+    ctx.fillRect(b.x-40, b.y-40, 80, 80);
+  });
+
+  document.getElementById("score").textContent = score;
+  document.getElementById("hp").textContent = Math.floor(hp);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
+
